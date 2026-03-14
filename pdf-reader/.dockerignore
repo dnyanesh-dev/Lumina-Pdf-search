@@ -1,0 +1,44 @@
+# Version control
+.git
+.gitignore
+
+# Dependencies (re-installed in container)
+node_modules
+npm-debug.log*
+
+# Next.js build output
+.next
+out
+
+# Environment files (injected at runtime)
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Editor
+.vscode
+.idea
+*.swp
+*.swo
+
+# Test
+coverage
+__tests__
+
+# Docs
+README.md
+*.md
+
+# Docker files themselves (not needed in image)
+Dockerfile*
+docker-compose*
+
+# Uploads (mounted as volume)
+uploads/*
+!uploads/.gitkeep

@@ -1,0 +1,26 @@
+# Dockerfile.dev — hot-reload development image
+FROM node:20-alpine
+
+RUN apk add --no-cache libc6-compat openssl
+
+WORKDIR /app
+
+# Copy manifests first for layer caching
+COPY package.json package-lock.json* ./
+COPY prisma ./prisma/
+
+# Install all deps (including devDependencies)
+RUN npm ci
+
+# Generate Prisma client
+RUN npx prisma generate
+
+# Source code mounted as volume at runtime — no COPY needed
+
+EXPOSE 3000
+
+ENV NODE_ENV=development
+ENV NEXT_TELEMETRY_DISABLED=1
+ENV PORT=3000
+
+CMD ["npm", "run", "dev"]
