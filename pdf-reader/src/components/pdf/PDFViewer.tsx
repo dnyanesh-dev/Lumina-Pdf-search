@@ -143,6 +143,7 @@ export default function PDFViewer({
       {/* PDF Canvas Area */}
       <div className="flex-1 overflow-hidden pdf-container relative">
         <PdfHighlighterBundle
+          key={`${document.id}-${zoom}`}
           pdfUrl={pdfUrl}
           highlights={highlights}
           zoom={zoom}

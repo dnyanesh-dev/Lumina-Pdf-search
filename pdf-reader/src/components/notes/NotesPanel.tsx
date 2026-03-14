@@ -57,9 +57,16 @@ export default function NotesPanel({
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const contentRef = useRef<HTMLTextAreaElement | null>(null);
+
+  // Position & drag
   const [position, setPosition] = useState({ x: 24, y: 80 });
   const [isDragging, setIsDragging] = useState(false);
   const dragStart = useRef({ x: 0, y: 0 });
+
+  // Size & resize
+  const [size, setSize] = useState({ width: 420, height: 520 });
+  const [isResizing, setIsResizing] = useState(false);
+  const resizeStart = useRef({ x: 0, y: 0, width: 420, height: 520 });
 
   const selectedNote = notes.find((n) => n.id === selectedId);
 
@@ -72,8 +79,10 @@ export default function NotesPanel({
   useEffect(() => {
     if (!isDragging) return;
     const onMove = (e: MouseEvent) => {
-      const maxX = Math.max(0, (typeof window !== "undefined" ? window.innerWidth : 800) - 420);
-      const maxY = Math.max(0, (typeof window !== "undefined" ? window.innerHeight : 600) - 400);
+      const vw = typeof window !== "undefined" ? window.innerWidth : 800;
+      const vh = typeof window !== "undefined" ? window.innerHeight : 600;
+      const maxX = Math.max(0, vw - size.width);
+      const maxY = Math.max(0, vh - size.height);
       setPosition({
         x: Math.min(maxX, Math.max(0, e.clientX - dragStart.current.x)),
         y: Math.min(maxY, Math.max(0, e.clientY - dragStart.current.y)),
@@ -86,7 +95,48 @@ export default function NotesPanel({
       window.removeEventListener("mousemove", onMove);
       window.removeEventListener("mouseup", onUp);
     };
-  }, [isDragging]);
+  }, [isDragging, size.width, size.height]);
+
+  // Resize behaviour
+  const handleResizeStart = useCallback((e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsResizing(true);
+    resizeStart.current = {
+      x: e.clientX,
+      y: e.clientY,
+      width: size.width,
+      height: size.height,
+    };
+  }, [size.width, size.height]);
+
+  useEffect(() => {
+    if (!isResizing) return;
+    const onMove = (e: MouseEvent) => {
+      const vw = typeof window !== "undefined" ? window.innerWidth : 800;
+      const vh = typeof window !== "undefined" ? window.innerHeight : 600;
+      const minWidth = 320;
+      const minHeight = 260;
+      const maxWidth = vw - position.x - 16;
+      const maxHeight = vh - position.y - 16;
+      const nextWidth = Math.min(
+        Math.max(minWidth, resizeStart.current.width + (e.clientX - resizeStart.current.x)),
+        Math.max(minWidth, maxWidth)
+      );
+      const nextHeight = Math.min(
+        Math.max(minHeight, resizeStart.current.height + (e.clientY - resizeStart.current.y)),
+        Math.max(minHeight, maxHeight)
+      );
+      setSize({ width: nextWidth, height: nextHeight });
+    };
+    const onUp = () => setIsResizing(false);
+    window.addEventListener("mousemove", onMove);
+    window.addEventListener("mouseup", onUp);
+    return () => {
+      window.removeEventListener("mousemove", onMove);
+      window.removeEventListener("mouseup", onUp);
+    };
+  }, [isResizing, position.x, position.y]);
 
   const fetchNotes = useCallback(async () => {
     if (!documentId) return;
@@ -194,16 +244,16 @@ export default function NotesPanel({
   return (
     <div
       className="fixed z-50 flex flex-col rounded-xl shadow-2xl animate-fade-up"
-        style={{
+      style={{
         left: position.x,
         top: position.y,
-        width: 420,
+        width: size.width,
         maxWidth: "95vw",
-        height: 520,
+        height: size.height,
         maxHeight: "85vh",
         background: "var(--bg-sidebar)",
         border: "1px solid var(--border-color)",
-        userSelect: isDragging ? "none" : undefined,
+        userSelect: isDragging || isResizing ? "none" : undefined,
       }}
     >
       {/* Header */}
@@ -389,67 +439,13 @@ export default function NotesPanel({
                 />
                 {previewMode ? (
                   <div
-                    className="prose prose-sm min-w-0 max-w-none min-h-[180px]"
+                    className="min-w-0 max-w-none min-h-[180px] text-sm leading-relaxed"
                     style={{
                       color: "var(--text-primary)",
                       fontFamily: "'DM Sans', sans-serif",
                     }}
                   >
-                    <ReactMarkdown
-                      components={{
-                        h1: ({ children }) => (
-                          <h1 className="font-serif text-xl mt-4 mb-2" style={{ color: "var(--text-primary)" }}>
-                            {children}
-                          </h1>
-                        ),
-                        h2: ({ children }) => (
-                          <h2 className="font-serif text-lg mt-3 mb-2" style={{ color: "var(--text-primary)" }}>
-                            {children}
-                          </h2>
-                        ),
-                        p: ({ children }) => (
-                          <p className="leading-relaxed mb-3" style={{ color: "var(--text-secondary)" }}>
-                            {children}
-                          </p>
-                        ),
-                        ul: ({ children }) => (
-                          <ul className="list-disc pl-5 mb-3 space-y-1" style={{ color: "var(--text-secondary)" }}>
-                            {children}
-                          </ul>
-                        ),
-                        ol: ({ children }) => (
-                          <ol className="list-decimal pl-5 mb-3 space-y-1" style={{ color: "var(--text-secondary)" }}>
-                            {children}
-                          </ol>
-                        ),
-                        strong: ({ children }) => (
-                          <strong className="font-semibold" style={{ color: "var(--text-primary)" }}>
-                            {children}
-                          </strong>
-                        ),
-                        em: ({ children }) => (
-                          <em style={{ color: "var(--text-secondary)" }}>{children}</em>
-                        ),
-                        blockquote: ({ children }) => (
-                          <blockquote
-                            className="border-l-2 pl-4 my-3 italic"
-                            style={{ borderColor: "var(--accent-primary)", color: "var(--text-muted)" }}
-                          >
-                            {children}
-                          </blockquote>
-                        ),
-                        code: ({ children }) => (
-                          <code
-                            className="px-1.5 py-0.5 rounded text-sm"
-                            style={{ background: "var(--bg-hover)", color: "var(--accent-primary)" }}
-                          >
-                            {children}
-                          </code>
-                        ),
-                      }}
-                    >
-                      {content || "*No content yet*"}
-                    </ReactMarkdown>
+                    <ReactMarkdown children={content || "*No content yet*"} />
                   </div>
                 ) : (
                   <textarea
@@ -479,6 +475,15 @@ export default function NotesPanel({
             </div>
           )}
         </div>
+      </div>
+
+      {/* Resize handle */}
+      <div
+        onMouseDown={handleResizeStart}
+        className="absolute right-1 bottom-1 w-4 h-4 cursor-se-resize flex items-end justify-end text-[10px]"
+        style={{ color: "var(--text-muted)" }}
+      >
+        ╲╱
       </div>
     </div>
   );
